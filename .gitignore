@@ -1,0 +1,17 @@
+# Môi trường ảo & cache Python
+.env/
+__pycache__/
+*.pyc
+*.pyo
+
+# File pipe tạm của lgpio
+.lgd-nfy*
+
+# Mô hình AI lớn (~40MB) - chạy download_models.py để tải tự động
+models/*.onnx
+models/*.xml
+
+# Dữ liệu khuôn mặt cá nhân & lịch sử cục bộ
+known_faces/
+logs/
+

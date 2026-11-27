@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản Lý Phòng Lab Cho Thuê</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #141414;
+      color: #ffffff;
+      margin: 0;
+      padding: 18px;
+      text-align: center;
+    }
+    .box {
+      max-width: 680px;
+      margin: 0 auto 16px auto;
+      background: #222222;
+      border: 1px solid #383838;
+      border-radius: 6px;
+      padding: 16px;
+    }
+    h2, h3 {
+      margin: 0 0 12px 0;
+      color: #ff6b00;
+    }
+    img.cam {
+      width: 100%;
+      max-width: 560px;
+      background: #000;
+      border: 2px solid #3a3a3a;
+      border-radius: 4px;
+      display: block;
+      margin: 0 auto 12px auto;
+    }
+    button {
+      background: #383838;
+      color: #ffffff;
+      border: 1px solid #555;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      margin: 3px;
+    }
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    button.orange {
+      background: #ff6b00;
+      color: #000000;
+      border-color: #ff6b00;
+    }
+    button.active {
+      background: #ff6b00;
+      color: #000000;
+      border-color: #ffffff;
+    }
+    input, select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 9px;
+      margin-bottom: 10px;
+      background: #141414;
+      border: 1px solid #444;
+      color: #fff;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: #bbb;
+      margin-bottom: 4px;
+    }
+    .timer {
+      font-size: 42px;
+      font-weight: bold;
+      color: #ff6b00;
+      margin: 8px 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .sensor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .sensor-val {
+      font-size: 20px;
+      font-weight: bold;
+      color: #ff6b00;
+      margin-top: 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    th, td {
+      border-bottom: 1px solid #383838;
+      padding: 8px 6px;
+      text-align: left;
+    }
+    th { color: #aaa; }
+    .msg {
+      margin-top: 10px;
+      color: #ff6b00;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .alarm {
+      display: none;
+      max-width: 680px;
+      margin: 0 auto 14px auto;
+      background: #ff6b00;
+      color: #000;
+      padding: 12px;
+      font-weight: bold;
+      border-radius: 6px;
+    }
+    .tag {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      display: inline-block;
+    }
+    .tag-admin { background: #ff6b00; color: #000; }
+    .tag-active { background: #ffffff; color: #000; }
+    .tag-warn { background: #ff6b00; color: #000; }
+    .tag-upcoming { background: #555; color: #fff; }
+    .tag-expired { background: #333; color: #888; }
+  </style>
+</head>
+<body>
+
+  <h2>QUẢN LÝ PHÒNG LAB CHO THUÊ</h2>
+
+  <!-- Cảnh báo Sắp hết giờ / Hết giờ / Còi kêu -->
+  <div id="alarmBox" class="alarm">
+    <span id="alarmText">CẢNH BÁO!</span>
+    <button id="alarmStopBtn" onclick="setDevice('buzzer', false)" style="background:#000;color:#fff;margin-left:10px;display:none;">
+      Tắt còi (Admin)
+    </button>
+  </div>
+
+  <!-- Thông báo đồng bộ với màn hình LCD 1602 -->
+  <div id="liveNotifyBox" class="box" style="display:none; border-color:#ff6b00; padding:12px;">
+    <div style="font-size:12px; color:#aaa;">THÔNG BÁO HỆ THỐNG (ĐỒNG BỘ LCD) — <span id="liveNotifyTime"></span></div>
+    <div id="liveNotifyText" style="font-size:16px; font-weight:bold; color:#ff6b00; margin-top:4px;"></div>
+  </div>
+
+  <!-- Thông số cảm biến trong phòng -->
+  <div class="box">
+    <div class="sensor-grid">
+      <div>Nhiệt độ<div id="tempVal" class="sensor-val">-- °C</div></div>
+      <div>Độ ẩm<div id="humVal" class="sensor-val">-- %</div></div>
+      <div>Khí gas / khói<div id="gasVal" class="sensor-val" style="color:#fff;">--</div></div>
+    </div>
+  </div>
+
+  <!-- Khung Camera dùng chung -->
+  <div class="box">
+    <img class="cam" src="/video_feed" alt="Camera USB" />
+
+    <!-- MÀN HÌNH 1: CỔNG XÁC THỰC KHUÔN MẶT -->
+    <div id="gateScreen">
+      <button class="orange" style="width:100%; padding:14px; font-size:16px;" onclick="scanFace()">
+        XÁC NHẬN QUÉT KHUÔN MẶT
+      </button>
+      <div id="gateMsg" class="msg"></div>
+
+      <div style="margin-top:14px; padding-top:10px; border-top:1px solid #383838; display:flex; gap:8px;">
+        <input type="password" id="pinInput" placeholder="Mã PIN Admin (1234)" style="margin:0;" />
+        <button onclick="pinLogin()" style="white-space:nowrap; margin:0;">Vào Admin</button>
+      </div>
+    </div>
+
+    <!-- Thanh người dùng khi đã xác thực -->
+    <div id="topUserBar" style="display:none; margin-top:8px;">
+      <span id="currentUserText" style="font-weight:bold; color:#ff6b00;"></span>
+      <button onclick="showScreen('GATE')" style="padding:6px 12px; font-size:13px;">Đăng xuất</button>
+    </div>
+  </div>
+
+  <!-- MÀN HÌNH 2: GIAO DIỆN NGƯỜI THUÊ PHÒNG LAB (USER) -->
+  <div id="tenantScreen" class="box" style="display:none;">
+    <h3>GIAO DIỆN NGƯỜI THUÊ PHÒNG LAB</h3>
+    <div id="tenantScheduleInfo" style="font-size:13px; color:#bbb; margin-bottom:6px;"></div>
+    <div>Thời gian thuê còn lại:</div>
+    <div id="countdown" class="timer">00:00:00</div>
+    <div id="tenantStatusNote" style="font-size:13px; color:#ff6b00; font-weight:bold; margin-bottom:10px;"></div>
+
+    <div class="btn-grid">
+      <button id="tDoorBtn" onclick="toggleDev('door')">Cửa: Đang đóng</button>
+      <button id="tLightBtn" onclick="toggleDev('light')">Đèn: Đang tắt</button>
+      <button id="tFanBtn" onclick="toggleDev('fan')">Quạt: Đang tắt</button>
+      <button id="tBuzzerBtn" onclick="toggleDev('buzzer')">Còi: Đang tắt</button>
+    </div>
+    <div id="tenantCtrlMsg" class="msg"></div>
+  </div>
+
+  <!-- MÀN HÌNH 3: GIAO DIỆN QUẢN TRỊ (ADMIN) -->
+  <div id="adminScreen" style="display:none;">
+    <div class="box">
+      <h3>ĐIỀU KHIỂN THIẾT BỊ (TOÀN QUYỀN ADMIN)</h3>
+      <div class="btn-grid">
+        <button id="aDoorBtn" onclick="toggleDev('door')">Cửa: Đang đóng</button>
+        <button id="aLightBtn" onclick="toggleDev('light')">Đèn: Đang tắt</button>
+        <button id="aFanBtn" onclick="toggleDev('fan')">Quạt: Đang tắt</button>
+        <button id="aBuzzerBtn" onclick="toggleDev('buzzer')">Còi: Đang tắt</button>
+      </div>
+    </div>
+
+    <div class="box" style="text-align:left;">
+      <h3 style="text-align:center;">ĐĂNG KÝ KHUÔN MẶT & LỊCH THUÊ PHÒNG LAB</h3>
+      <form onsubmit="registerUser(event)">
+        <label>Phân quyền:</label>
+        <select id="roleInput" onchange="toggleFormFields()">
+          <option value="TENANT">Người thuê phòng Lab (Theo thời gian / lịch)</option>
+          <option value="ADMIN">Admin (Toàn quyền quản lý)</option>
+        </select>
+
+        <label>Họ và tên (*):</label>
+        <input type="text" id="nameInput" placeholder="Nhập họ tên..." required />
+
+        <label>MSSV / SĐT:</label>
+        <input type="text" id="codeInput" placeholder="Nhập MSSV hoặc SĐT..." />
+
+        <div id="rentalConfigWrap">
+          <label>Chọn nhanh khung giờ (hoặc tự chỉnh bên dưới):</label>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+            <button type="button" onclick="setPresetSchedule(2, 5)" style="margin:0; font-size:12px; padding:7px 10px;">Sau 2p → +5p (Test chưa tới giờ)</button>
+            <button type="button" onclick="setPresetSchedule(0, 2)" style="margin:0; font-size:12px; padding:7px 10px;">Ngay bây giờ → +2p (Test)</button>
+            <button type="button" onclick="setPresetSchedule(0, 30)" style="margin:0; font-size:12px; padding:7px 10px;">Ngay bây giờ → +30p</button>
+            <button type="button" onclick="setPresetSchedule(0, 60)" style="margin:0; font-size:12px; padding:7px 10px;">Ngay bây giờ → +60p</button>
+          </div>
+
+          <input type="hidden" id="scheduleModeInput" value="schedule" />
+          <label>Khung giờ bắt đầu (*):</label>
+          <input type="datetime-local" id="startTimeInput" required />
+          <label>Khung giờ kết thúc (*):</label>
+          <input type="datetime-local" id="endTimeInput" required />
+        </div>
+
+        <button type="submit" class="orange" style="width:100%; margin:4px 0 0 0;">
+          CHỤP KHUÔN MẶT & LƯU LỊCH THUÊ
+        </button>
+        <div id="regMsg" class="msg" style="text-align:center;"></div>
+      </form>
+    </div>
+
+    <div class="box">
+      <h3>DANH SÁCH LỊCH THUÊ & ADMIN</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Tên</th>
+              <th>Trạng thái</th>
+              <th>Khung giờ / Còn lại</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="userTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let mode = 'GATE'; // 'GATE' | 'TENANT' | 'ADMIN'
+    let currentUser = null;
+    let st = { door_open: false, light_on: false, fan_on: false, buzzer_on: false, users: [] };
+
+    function fmt(s) {
+      s = Math.max(0, Math.floor(s));
+      const h = String(Math.floor(s / 3600)).padStart(2, '0');
+      const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const sec = String(s % 60).padStart(2, '0');
+      return `${h}:${m}:${sec}`;
+    }
+
+    function setPresetSchedule(offsetStartMin, durationMin) {
+      const now = new Date();
+      const start = new Date(now.getTime() + offsetStartMin * 60000);
+      const end = new Date(start.getTime() + durationMin * 60000);
+      const toLocalISO = d => {
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      };
+      document.getElementById('startTimeInput').value = toLocalISO(start);
+      document.getElementById('endTimeInput').value = toLocalISO(end);
+    }
+
+    function initDefaultScheduleInputs() {
+      setPresetSchedule(0, 30);
+    }
+
+    function toggleFormFields() {
+      const role = document.getElementById('roleInput').value;
+      const isTenant = (role === 'TENANT');
+      document.getElementById('rentalConfigWrap').style.display = isTenant ? 'block' : 'none';
+      document.getElementById('startTimeInput').required = isTenant;
+      document.getElementById('endTimeInput').required = isTenant;
+    }
+
+    function showScreen(newMode, user = null) {
+      mode = newMode;
+      currentUser = user;
+      document.getElementById('gateScreen').style.display = (mode === 'GATE') ? 'block' : 'none';
+      document.getElementById('topUserBar').style.display = (mode === 'GATE') ? 'none' : 'block';
+      document.getElementById('tenantScreen').style.display = (mode === 'TENANT') ? 'block' : 'none';
+      document.getElementById('adminScreen').style.display = (mode === 'ADMIN') ? 'block' : 'none';
+      document.getElementById('alarmStopBtn').style.display = (mode === 'ADMIN') ? 'inline-block' : 'none';
+      document.getElementById('tenantCtrlMsg').textContent = '';
+
+      if (user) {
+        document.getElementById('currentUserText').textContent =
+          (mode === 'ADMIN' ? 'Admin: ' : 'Người thuê: ') + user.name;
+      }
+      if (mode === 'ADMIN') initDefaultScheduleInputs();
+    }
+
+    async function scanFace() {
+      const msg = document.getElementById('gateMsg');
+      msg.textContent = 'Đang quét khuôn mặt...';
+      try {
+        const res = await fetch('/api/scan_face', { method: 'POST' });
+        const data = await res.json();
+        msg.textContent = data.message;
+        if (data.success) {
+          showScreen(data.role, data.user);
+          loadStatus();
+        }
+      } catch (e) {
+        msg.textContent = 'Lỗi kết nối máy chủ!';
+      }
+    }
+
+    async function pinLogin() {
+      const pin = document.getElementById('pinInput').value;
+      const res = await fetch('/api/admin_pin_login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const data = await res.json();
+      if (data.success) {
+        document.getElementById('pinInput').value = '';
+        showScreen('ADMIN', data.user);
+        loadStatus();
+      } else {
+        alert(data.message);
+      }
+    }
+
+    async function setDevice(device, state) {
+      const res = await fetch('/api/device', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device,
+          state,
+          role: mode,
+          user_id: currentUser ? currentUser.id : '',
+          actor: currentUser ? `${currentUser.name} (${mode})` : 'Web'
+        })
+      });
+      const data = await res.json();
+      if (!data.success && mode === 'TENANT') {
+        document.getElementById('tenantCtrlMsg').textContent = data.message;
+      }
+      loadStatus();
+    }
+
+    function toggleDev(dev) {
+      const cur = { door: st.door_open, light: st.light_on, fan: st.fan_on, buzzer: st.buzzer_on }[dev];
+      setDevice(dev, !cur);
+    }
+
+    async function registerUser(e) {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append('role', document.getElementById('roleInput').value);
+      fd.append('name', document.getElementById('nameInput').value);
+      fd.append('code', document.getElementById('codeInput').value);
+      fd.append('schedule_mode', 'schedule');
+      fd.append('start_time', document.getElementById('startTimeInput').value);
+      fd.append('end_time', document.getElementById('endTimeInput').value);
+
+      const res = await fetch('/api/register_user', { method: 'POST', body: fd });
+      const data = await res.json();
+      document.getElementById('regMsg').textContent = data.message;
+      if (data.success) {
+        document.getElementById('nameInput').value = '';
+        document.getElementById('codeInput').value = '';
+        loadStatus();
+      }
+    }
+
+    async function extendUser(id, mins) {
+      await fetch('/api/extend_rental', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: id, minutes: mins })
+      });
+      loadStatus();
+    }
+
+    async function delUser(id) {
+      if (!confirm('Xoá tài khoản này?')) return;
+      await fetch(`/api/users/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      loadStatus();
+    }
+
+    function updBtn(id, on, onTxt, offTxt, disabled = false) {
+      const b = document.getElementById(id);
+      if (!b) return;
+      b.textContent = on ? onTxt : offTxt;
+      b.className = on ? 'active' : '';
+      b.disabled = disabled;
+    }
+
+    async function loadStatus() {
+      try {
+        const res = await fetch('/api/status');
+        st = await res.json();
+
+        // Cảm biến
+        document.getElementById('tempVal').textContent =
+          (st.temperature !== null && st.temperature !== undefined) ? `${st.temperature} °C` : '-- °C';
+        document.getElementById('humVal').textContent =
+          (st.humidity !== null && st.humidity !== undefined) ? `${st.humidity} %` : '-- %';
+        const gasEl = document.getElementById('gasVal');
+        gasEl.textContent = st.gas_detected ? 'CÓ GAS/KHÓI!' : 'An toàn';
+        gasEl.style.color = st.gas_detected ? '#ff6b00' : '#ffffff';
+
+        // Thông báo đồng bộ từ màn hình LCD 1602
+        const nBox = document.getElementById('liveNotifyBox');
+        const ln = st.last_notification;
+        if (ln && ln.text && (Date.now() / 1000) < (ln.until + 2)) {
+          nBox.style.display = 'block';
+          document.getElementById('liveNotifyTime').textContent = ln.time || '';
+          document.getElementById('liveNotifyText').textContent = ln.text;
+        } else {
+          nBox.style.display = 'none';
+        }
+
+        // Thanh cảnh báo
+        const alarmBox = document.getElementById('alarmBox');
+        const alarmTxt = document.getElementById('alarmText');
+        if (st.gas_detected) {
+          alarmBox.style.display = 'block';
+          alarmTxt.textContent = 'CẢNH BÁO NGUY HIỂM: PHÁT HIỆN KHÍ GAS / KHÓI TRONG PHÒNG LAB!';
+        } else if (st.time_expired_alarm) {
+          alarmBox.style.display = 'block';
+          alarmTxt.textContent = `HẾT GIỜ THUÊ PHÒNG LAB (${st.expired_tenant_name})! CÒI ĐANG KÊU!`;
+        } else if (st.warning_soon_alarm) {
+          alarmBox.style.display = 'block';
+          alarmTxt.textContent = `THÔNG BÁO: Người thuê "${st.warning_tenant_name}" SẮP HẾT THỜI GIAN THUÊ PHÒNG!`;
+        } else if (st.buzzer_on) {
+          alarmBox.style.display = 'block';
+          alarmTxt.textContent = 'CÒI BÁO ĐỘNG ĐANG BẬT!';
+        } else {
+          alarmBox.style.display = 'none';
+        }
+
+        // Cập nhật giao diện Người thuê (khóa nút ngay khi hết hạn)
+        let tenantAllowed = false;
+        if (mode === 'TENANT' && currentUser) {
+          const u = st.users.find(x => x.id === currentUser.id);
+          if (u) {
+            document.getElementById('tenantScheduleInfo').textContent = `Lịch thuê: ${u.start_str} → ${u.end_str}`;
+            document.getElementById('countdown').textContent = fmt(u.remaining_seconds);
+            const note = document.getElementById('tenantStatusNote');
+            if (u.rental_status === 'ACTIVE') {
+              tenantAllowed = true;
+              note.textContent = 'Đang trong thời hạn thuê — bạn được phép điều khiển thiết bị.';
+              note.style.color = '#ffffff';
+            } else if (u.rental_status === 'WARNING') {
+              tenantAllowed = true;
+              note.textContent = 'SẮP HẾT THỜI GIAN THUÊ! Vui lòng chuẩn bị trả phòng Lab.';
+              note.style.color = '#ff6b00';
+            } else {
+              tenantAllowed = false;
+              note.textContent = 'ĐÃ HẾT THỜI HẠN THUÊ — Quyền điều khiển thiết bị đã bị KHOÁ!';
+              note.style.color = '#ff6b00';
+            }
+          }
+        }
+
+        updBtn('tDoorBtn', st.door_open, 'Cửa: ĐANG MỞ', 'Cửa: Đang đóng', !tenantAllowed);
+        updBtn('tLightBtn', st.light_on, 'Đèn: ĐANG BẬT', 'Đèn: Đang tắt', !tenantAllowed);
+        updBtn('tFanBtn', st.fan_on, 'Quạt: ĐANG BẬT', 'Quạt: Đang tắt', !tenantAllowed);
+        updBtn('tBuzzerBtn', st.buzzer_on, 'Còi: ĐANG KÊU', 'Còi: Đang tắt', !tenantAllowed);
+
+        // Nút Admin luôn mở toàn quyền
+        updBtn('aDoorBtn', st.door_open, 'Cửa: ĐANG MỞ', 'Cửa: Đang đóng', false);
+        updBtn('aLightBtn', st.light_on, 'Đèn: ĐANG BẬT', 'Đèn: Đang tắt', false);
+        updBtn('aFanBtn', st.fan_on, 'Quạt: ĐANG BẬT', 'Quạt: Đang tắt', false);
+        updBtn('aBuzzerBtn', st.buzzer_on, 'Còi: ĐANG KÊU', 'Còi: Đang tắt', false);
+
+        // Bảng danh sách lịch thuê & Admin
+        const tbody = document.getElementById('userTable');
+        if (!st.users.length) {
+          tbody.innerHTML = '<tr><td colspan="4" style="color:#888;">Chưa có tài khoản nào.</td></tr>';
+        } else {
+          tbody.innerHTML = st.users.map(u => {
+            let tag = '<span class="tag tag-admin">ADMIN</span>';
+            let timeCol = 'Toàn quyền';
+            if (u.role === 'TENANT') {
+              if (u.rental_status === 'ACTIVE') {
+                tag = '<span class="tag tag-active">ĐANG THUÊ</span>';
+                timeCol = `<strong style="color:#ff6b00;">${fmt(u.remaining_seconds)}</strong><br/><span style="font-size:11px;color:#999;">${u.start_str} → ${u.end_str}</span>`;
+              } else if (u.rental_status === 'WARNING') {
+                tag = '<span class="tag tag-warn">SẮP HẾT GIỜ</span>';
+                timeCol = `<strong style="color:#ff6b00;">${fmt(u.remaining_seconds)}</strong><br/><span style="font-size:11px;color:#999;">${u.start_str} → ${u.end_str}</span>`;
+              } else if (u.rental_status === 'UPCOMING') {
+                tag = '<span class="tag tag-upcoming">CHỜ TỚI GIỜ</span>';
+                timeCol = `<span style="font-size:11px;color:#ddd;">${u.start_str} → ${u.end_str}</span>`;
+              } else {
+                tag = '<span class="tag tag-expired">HẾT GIỜ</span>';
+                timeCol = `<span style="color:#888;">00:00:00</span><br/><span style="font-size:11px;color:#666;">${u.start_str} → ${u.end_str}</span>`;
+              }
+            }
+            const extBtn = u.role === 'TENANT'
+              ? `<button onclick="extendUser('${u.id}', 15)" style="padding:4px 7px;font-size:12px;">+15p</button>`
+              : '';
+            return `
+              <tr>
+                <td><strong>${u.name}</strong>${u.code ? '<br/><span style="font-size:11px;color:#999;">'+u.code+'</span>' : ''}</td>
+                <td>${tag}</td>
+                <td>${timeCol}</td>
+                <td style="white-space:nowrap;">${extBtn}<button onclick="delUser('${u.id}')" style="padding:4px 7px;font-size:12px;">Xoá</button></td>
+              </tr>
+            `;
+          }).join('');
+        }
+      } catch (e) {}
+    }
+
+    setInterval(loadStatus, 1000);
+    loadStatus();
+  </script>
+</body>
+</html>

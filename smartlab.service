@@ -1,0 +1,18 @@
+[Unit]
+Description=Smart Lab Rental Management System (Camera AI + LCD + GPIO + ThingsBoard)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=generic
+WorkingDirectory=/home/generic/labs/CK
+ExecStart=/home/generic/labs/CK/.env/bin/python /home/generic/labs/CK/lab_manager.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+
